@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Red neuronal que aprende sola</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#ECEEF3;
+    --surface:#FFFFFF;
+    --line:#E1E5EE;
+    --ink:#1B2330;
+    --muted:#626C7C;
+    --pos:#EF7D3A;      /* peso que "empuja a favor" */
+    --neg:#3AA0C9;      /* peso que "empuja en contra" */
+    --fire:#6C5CE7;     /* neurona encendida */
+    --ok:#2FB57A;
+    --bad:#E0584B;
+    --shadow:0 1px 2px rgba(27,35,48,.06),0 8px 24px rgba(27,35,48,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:
+      radial-gradient(1200px 600px at 50% -10%, #F6F7FB 0%, var(--bg) 55%) fixed;
+    color:var(--ink);
+    font-family:"Inter",system-ui,-apple-system,sans-serif;
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+    padding:20px 16px 56px;
+  }
+  .wrap{max-width:760px;margin:0 auto}
+
+  header{margin-bottom:18px}
+  .eyebrow{
+    font-family:"Space Mono",monospace;font-size:12px;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--fire);margin:0 0 6px;
+  }
+  h1{
+    font-family:"Space Grotesk",sans-serif;font-weight:700;
+    font-size:clamp(26px,7vw,40px);line-height:1.05;margin:0 0 8px;letter-spacing:-.01em;
+  }
+  .lede{color:var(--muted);font-size:15px;max-width:52ch;margin:0}
+  .lede b{color:var(--ink);font-weight:600}
+
+  .seg{display:flex;gap:8px;background:#F1F3F8;border:1px solid var(--line);border-radius:14px;padding:6px}
+  .seg-btn{flex:1;border:none;background:transparent;border-radius:10px;padding:13px 10px;cursor:pointer;
+    font-family:"Space Grotesk",sans-serif;font-weight:600;font-size:14px;color:var(--muted);
+    transition:background .15s,color .15s}
+  .seg-btn.on{background:var(--surface);color:var(--fire);box-shadow:var(--shadow)}
+  .seg-btn:focus-visible{outline:2px solid var(--fire);outline-offset:2px}
+  .rulenote{font-family:"Space Mono",monospace;font-size:12.5px;color:var(--muted);margin:12px 0 0;line-height:1.6}
+
+  .card{
+    background:var(--surface);border:1px solid var(--line);border-radius:18px;
+    box-shadow:var(--shadow);padding:18px;margin-top:16px;
+  }
+  .card h2{
+    font-family:"Space Grotesk",sans-serif;font-size:15px;font-weight:600;
+    margin:0 0 2px;letter-spacing:.01em;
+  }
+  .card .hint{color:var(--muted);font-size:13px;margin:0 0 14px}
+
+  /* ---- diagrama ---- */
+  svg{width:100%;height:auto;display:block;overflow:visible}
+  .nlabel{font-family:"Space Mono",monospace;font-size:11px;fill:var(--muted)}
+  .nbig{font-family:"Space Grotesk",sans-serif;font-size:13px;font-weight:600;fill:var(--ink)}
+
+  /* ---- interruptores ---- */
+  .switches{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+  .switch{
+    flex:1 1 140px;border:1px solid var(--line);border-radius:14px;padding:12px 14px;
+    background:#FAFBFD;cursor:pointer;user-select:none;text-align:left;
+    transition:border-color .15s,background .15s,transform .05s;
+  }
+  .switch:hover{border-color:#C8D0DE}
+  .switch:active{transform:translateY(1px)}
+  .switch:focus-visible{outline:2px solid var(--fire);outline-offset:2px}
+  .switch .k{font-size:12px;color:var(--muted);font-family:"Space Mono",monospace}
+  .switch .v{display:flex;align-items:center;gap:9px;margin-top:6px;font-weight:600;font-size:15px}
+  .dot{width:14px;height:14px;border-radius:50%;background:#C2C9D6;flex:none;transition:background .15s}
+  .switch.on{background:#F3F0FF;border-color:#D6CEFA}
+  .switch.on .dot{background:var(--fire)}
+  .switch.on .v{color:var(--fire)}
+
+  /* ---- bombillo ---- */
+  .bulb-row{display:flex;align-items:center;gap:14px;margin-top:14px;
+    padding:14px;border:1px dashed var(--line);border-radius:14px;background:#FAFBFD}
+  .bulb{width:46px;height:46px;border-radius:50%;flex:none;position:relative;
+    background:#D7DCE6;transition:background .25s,box-shadow .25s}
+  .bulb.on{background:radial-gradient(circle at 35% 30%,#FFE08A,#F6B92E);
+    box-shadow:0 0 0 6px rgba(246,185,46,.18),0 0 26px rgba(246,185,46,.5)}
+  .bulb-txt b{font-family:"Space Grotesk",sans-serif}
+  .bulb-txt span{color:var(--muted);font-size:13px}
+
+  /* ---- controles ---- */
+  .controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:4px}
+  button.act{
+    font-family:"Space Grotesk",sans-serif;font-weight:600;font-size:15px;
+    border:none;border-radius:12px;padding:13px 20px;cursor:pointer;color:#fff;
+    background:var(--fire);transition:filter .15s,transform .05s;
+  }
+  button.act:hover{filter:brightness(1.06)}
+  button.act:active{transform:translateY(1px)}
+  button.act:disabled{opacity:.5;cursor:default}
+  button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
+  button.ghost:hover{filter:none;border-color:#C8D0DE;color:var(--ink)}
+  button:focus-visible{outline:2px solid var(--fire);outline-offset:2px}
+
+  .meter{margin-top:16px}
+  .meter .top{display:flex;justify-content:space-between;font-size:12px;
+    font-family:"Space Mono",monospace;color:var(--muted);margin-bottom:6px}
+  .meter .top span{transition:color .15s,transform .15s}
+  .meter .top .pulse{color:var(--fire);font-weight:700;transform:scale(1.08)}
+  .bar{height:9px;border-radius:6px;background:#EAEDF3;overflow:hidden}
+  .bar > i{display:block;height:100%;width:100%;border-radius:6px;
+    background:linear-gradient(90deg,#EF7D3A,#6C5CE7);transition:width .12s linear}
+
+  /* ---- tabla de casos ---- */
+  .cases{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:6px}
+  .case{border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:#FAFBFD;
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    transition:border-color .2s,background .2s}
+  .case.right{border-color:#BFE7D2;background:#F1FBF6}
+  .case .sw{display:flex;gap:5px}
+  .mini{width:11px;height:11px;border-radius:50%;background:#C2C9D6}
+  .mini.on{background:var(--fire)}
+  .case .res{font-family:"Space Mono",monospace;font-size:12px;color:var(--muted);
+    display:flex;align-items:center;gap:6px}
+  .tick{font-weight:700}
+  .tick.y{color:var(--ok)} .tick.n{color:var(--bad)}
+
+  .legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;font-size:12.5px;color:var(--muted)}
+  .legend span{display:inline-flex;align-items:center;gap:7px}
+  .swatch{width:22px;height:4px;border-radius:3px}
+
+  /* ---- matriz ---- */
+  .mtx{display:grid;grid-template-columns:1.5fr repeat(4,1fr);gap:5px;align-items:stretch}
+  .mcell{font-family:"Space Mono",monospace;font-size:13px;border-radius:8px;padding:9px 4px;
+    text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    color:var(--ink)}
+  .mhead{color:var(--muted);font-size:10.5px;font-weight:700;padding:4px 2px;line-height:1.15}
+  .mrowlab{color:var(--muted);font-size:11px;font-weight:700;justify-content:flex-start;
+    text-align:left;padding-left:2px}
+  .mcell .d{font-size:10px;line-height:1;margin-top:2px}
+  .d.up{color:var(--pos)} .d.dn{color:var(--neg)}
+  @keyframes pop{from{transform:scale(1.14)}to{transform:scale(1)}}
+  .num.pop{animation:pop .22s ease-out}
+  @media (max-width:480px){ .mcell{font-size:11px;padding:7px 2px} .mhead{font-size:9px} }
+
+  /* ---- roles ---- */
+  .role{display:flex;gap:11px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
+  .role:first-child{border-top:none}
+  .role .badge{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:12px;color:#fff;
+    background:var(--fire);border-radius:8px;padding:4px 9px;flex:none;margin-top:1px}
+  .role .txt{font-size:13.5px}
+  .role .when{font-weight:600}
+  .role .push{font-family:"Space Mono",monospace;font-size:12px;margin-top:3px}
+  .push.on{color:var(--pos)} .push.off{color:var(--neg)} .push.none{color:var(--muted)}
+
+  footer{color:var(--muted);font-size:12.5px;margin-top:22px;text-align:center;
+    font-family:"Space Mono",monospace}
+
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <p class="eyebrow">Aprendizaje en vivo</p>
+    <h1>Una red neuronal que aprende sola</h1>
+    <p class="lede"><b>Tú</b> defines la regla — la red no la conoce. Debe descubrirla sola, a punta de ensayo y error. Cambia la regla abajo y verás a la <b>misma</b> red aprender justo lo contrario.</p>
+  </header>
+
+  <!-- REGLA -->
+  <section class="card">
+    <h2>0 · Tú pones la regla</h2>
+    <p class="hint">Esta es la "tabla de respuestas correctas" que la red intentará copiar. Tú decides cuál es. Cámbiala y entrénala de nuevo.</p>
+    <div class="seg" role="group" aria-label="Elegir regla">
+      <button class="seg-btn on" id="ruleDiff" aria-pressed="true">Prende si están distintos</button>
+      <button class="seg-btn" id="ruleSame" aria-pressed="false">Prende si están iguales</button>
+    </div>
+    <p class="rulenote" id="ruleNote"></p>
+  </section>
+
+  <!-- PRUEBA -->
+  <section class="card">
+    <h2>1 · Pruébala tú</h2>
+    <p class="hint">Toca los interruptores: la red responde con su mejor intento y, de paso, <b>practica una vuelta</b> (repasa los 4 casos contra la tabla y se corrige un poco). Cada toque suma una vuelta y baja un poquito el error.</p>
+
+    <div class="switches">
+      <button class="switch" id="swA" aria-pressed="false">
+        <span class="k">Interruptor A</span>
+        <span class="v"><span class="dot"></span><span class="state">apagado</span></span>
+      </button>
+      <button class="switch" id="swB" aria-pressed="false">
+        <span class="k">Interruptor B</span>
+        <span class="v"><span class="dot"></span><span class="state">apagado</span></span>
+      </button>
+    </div>
+
+    <div class="bulb-row">
+      <div class="bulb" id="bulb"></div>
+      <div class="bulb-txt">
+        <b id="bulbState">Bombillo: apagado</b><br/>
+        <span id="bulbConf">confianza de la red: —</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- DIAGRAMA + ENTRENAR -->
+  <section class="card">
+    <h2>2 · Mírala por dentro y entrénala</h2>
+    <p class="hint">Cada línea es una "importancia" (peso). Naranja empuja a favor, azul empuja en contra; más gruesa = más fuerte. Los círculos del medio son las <b>4 neuronas</b> que se encienden al pensar.</p>
+
+    <svg id="net" viewBox="0 0 600 340" role="img" aria-label="Diagrama de la red neuronal">
+      <g id="edges"></g>
+      <g id="nodes"></g>
+      <g id="labels">
+        <text class="nlabel" x="70"  y="316" text-anchor="middle">entradas</text>
+        <text class="nlabel" x="300" y="316" text-anchor="middle">4 neuronas</text>
+        <text class="nlabel" x="530" y="316" text-anchor="middle">salida</text>
+      </g>
+    </svg>
+
+    <div class="meter">
+      <div class="top"><span id="epochTxt">vueltas de práctica: 0</span><span id="lossTxt">error: —</span></div>
+      <div class="bar"><i id="lossBar"></i></div>
+    </div>
+
+    <div class="controls" style="margin-top:16px">
+      <button class="act" id="trainBtn">Entrenar</button>
+      <button class="act ghost" id="stepBtn">Un intento</button>
+      <button class="act ghost" id="resetBtn">Empezar de cero</button>
+    </div>
+    <p class="hint" style="margin:10px 0 0"><b>Entrenar</b> corre cientos de vueltas solo. <b>Un intento</b> da una sola y se va sumando, para verlo en cámara lenta.</p>
+
+    <div class="legend">
+      <span><i class="swatch" style="background:var(--pos)"></i> empuja a favor</span>
+      <span><i class="swatch" style="background:var(--neg)"></i> empuja en contra</span>
+      <span><i class="swatch" style="background:var(--fire);width:12px;height:12px;border-radius:50%"></i> neurona encendida</span>
+    </div>
+  </section>
+
+  <!-- MATRIZ -->
+  <section class="card">
+    <h2>La matriz de importancias</h2>
+    <p class="hint">Estos son los mismos números del dibujo, pero escritos. Cada columna es una de las 4 neuronas. La flecha muestra hacia dónde se movió esa perilla en el último intento. Mira cómo cambian con cada paso.</p>
+    <div class="mtx" id="mtx"></div>
+    <p class="hint" style="margin:14px 0 0">Naranja = empuja a prender · azul = empuja a apagar · más oscuro = más fuerte. (Hay además unos "ajustes base" internos que no se muestran para no recargar.)</p>
+  </section>
+
+  <!-- ROLES -->
+  <section class="card">
+    <h2>Qué aprendió cada neurona</h2>
+    <p class="hint">La matriz, leída en palabras: cuándo se enciende cada neurona y para qué la usa el bombillo. Entrénala y mira cómo se reparten el trabajo. (Antes de entrenar es puro azar.)</p>
+    <div id="roles"></div>
+  </section>
+
+  <!-- CASOS -->
+  <section class="card">
+    <h2>3 · ¿Ya aprendió?</h2>
+    <p class="hint">Las cuatro situaciones posibles. Se ponen en verde cuando la red acierta.</p>
+    <div class="cases" id="cases"></div>
+  </section>
+
+  <footer>Hecho para entender, no para memorizar · red 2 → 4 → 1</footer>
+</div>
+
+<script>
+/* ===================================================================
+   Una red neuronal de verdad (sin librerías).
+   2 entradas -> 4 neuronas ocultas -> 1 salida.  Aprende XOR.
+   =================================================================== */
+
+const sig  = z => 1/(1+Math.exp(-z));
+const rnd  = () => (Math.random()*2-1)*0.8;
+
+// Datos: los dos interruptores y si el bombillo debe encenderse (1) o no (0)
+const X = [[0,0],[0,1],[1,0],[1,1]];
+let rule = 'diff';                 // 'diff' = prende si distintos · 'same' = prende si iguales
+let Y = computeY();
+function computeY(){
+  // distintos -> 1 ; iguales -> 0   (invertido si la regla es 'same')
+  return X.map(([a,b]) => (a!==b ? 1 : 0) ^ (rule==='same' ? 1 : 0));
+}
+
+let W1, b1, W2, b2;          // parámetros (pesos y sesgos)
+function init(){
+  W1 = [[rnd(),rnd(),rnd(),rnd()],[rnd(),rnd(),rnd(),rnd()]]; // 2x4
+  b1 = [rnd(),rnd(),rnd(),rnd()];
+  W2 = [rnd(),rnd(),rnd(),rnd()];                              // 4x1
+  b2 = rnd();
+  epoch = 0; training = false; prevMtx = null;
+}
+
+// Propagación hacia adelante para una entrada
+function forward(x){
+  const a1 = [0,0,0,0];
+  for(let j=0;j<4;j++){
+    let z = b1[j];
+    for(let i=0;i<2;i++) z += x[i]*W1[i][j];
+    a1[j] = sig(z);
+  }
+  let z2 = b2;
+  for(let j=0;j<4;j++) z2 += a1[j]*W2[j];
+  const a2 = sig(z2);
+  return {a1, a2};
+}
+
+// Un paso de aprendizaje sobre los 4 ejemplos (descenso de gradiente)
+const LR = 0.6;
+function trainStep(){
+  const dW1=[[0,0,0,0],[0,0,0,0]], db1=[0,0,0,0], dW2=[0,0,0,0]; let db2=0;
+  let loss=0;
+  for(let s=0;s<4;s++){
+    const x=X[s], y=Y[s];
+    const {a1,a2}=forward(x);
+    loss += (a2-y)**2;
+    const dz2 = (a2-y)*a2*(1-a2);
+    db2 += dz2;
+    for(let j=0;j<4;j++){
+      dW2[j] += a1[j]*dz2;
+      const dz1 = dz2*W2[j]*a1[j]*(1-a1[j]);
+      db1[j]  += dz1;
+      for(let i=0;i<2;i++) dW1[i][j] += x[i]*dz1;
+    }
+  }
+  for(let j=0;j<4;j++){
+    W2[j]-=LR*dW2[j]; b1[j]-=LR*db1[j];
+    for(let i=0;i<2;i++) W1[i][j]-=LR*dW1[i][j];
+  }
+  b2-=LR*db2;
+  return loss/4;
+}
+
+// Practica UN solo caso (el que está en los interruptores ahora mismo)
+function trainStepOne(x,y){
+  const {a1,a2}=forward(x);
+  const dz2=(a2-y)*a2*(1-a2);
+  const dz1=[0,0,0,0];
+  for(let j=0;j<4;j++) dz1[j]=dz2*W2[j]*a1[j]*(1-a1[j]);
+  for(let j=0;j<4;j++){
+    W2[j]-=LR*a1[j]*dz2; b1[j]-=LR*dz1[j];
+    for(let i=0;i<2;i++) W1[i][j]-=LR*x[i]*dz1[j];
+  }
+  b2-=LR*dz2;
+}
+
+// Error promedio sobre los 4 casos (la foto completa, siempre honesta)
+function globalLoss(){
+  let s=0; for(let k=0;k<4;k++){ const {a2}=forward(X[k]); s+=(a2-Y[k])**2; }
+  return s/4;
+}
+
+/* ===================== Dibujo del diagrama ===================== */
+const IN  = [{x:70,y:120},{x:70,y:220}];
+const HID = [{x:300,y:55},{x:300,y:140},{x:300,y:225},{x:300,y:310}];
+const OUT = {x:530,y:165};
+const edgesG = document.getElementById('edges');
+const nodesG = document.getElementById('nodes');
+
+// crear líneas (12) y nodos una sola vez
+const edgeEls=[];
+for(let i=0;i<2;i++) for(let j=0;j<4;j++){
+  const l=line(IN[i],HID[j]); edgesG.appendChild(l); edgeEls.push({el:l,type:'W1',i,j});
+}
+for(let j=0;j<4;j++){
+  const l=line(HID[j],OUT); edgesG.appendChild(l); edgeEls.push({el:l,type:'W2',j});
+}
+const inEls=IN.map(p=>node(p,16)), hidEls=HID.map(p=>node(p,20)), outEl=node(OUT,24);
+inEls.forEach(n=>nodesG.appendChild(n)); hidEls.forEach(n=>nodesG.appendChild(n));
+nodesG.appendChild(outEl);
+
+function line(a,b){const e=document.createElementNS('http://www.w3.org/2000/svg','line');
+  e.setAttribute('x1',a.x);e.setAttribute('y1',a.y);e.setAttribute('x2',b.x);e.setAttribute('y2',b.y);
+  e.setAttribute('stroke-linecap','round');return e;}
+function node(p,r){const e=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  e.setAttribute('cx',p.x);e.setAttribute('cy',p.y);e.setAttribute('r',r);
+  e.setAttribute('fill','#fff');e.setAttribute('stroke','#C8D0DE');e.setAttribute('stroke-width','2');return e;}
+
+function drawWeights(){
+  edgeEls.forEach(o=>{
+    const w = o.type==='W1' ? W1[o.i][o.j] : W2[o.j];
+    o.el.setAttribute('stroke', w>=0 ? getCSS('--pos') : getCSS('--neg'));
+    o.el.setAttribute('stroke-width', Math.min(0.6+Math.abs(w)*1.1, 7).toFixed(2));
+    o.el.setAttribute('stroke-opacity', Math.min(0.25+Math.abs(w)*0.35, 0.95).toFixed(2));
+  });
+}
+function drawActivations(){
+  const {a1,a2}=forward(currentInput());
+  inEls.forEach((n,i)=>fillNode(n, currentInput()[i]));
+  hidEls.forEach((n,j)=>fillNode(n, a1[j]));
+  fillNode(outEl, a2);
+}
+function fillNode(n,act){
+  const fire=getCSS('--fire');
+  n.setAttribute('fill', act>0.02 ? fire : '#fff');
+  n.setAttribute('fill-opacity', (act).toFixed(2));
+  n.setAttribute('stroke', act>0.5 ? fire : '#C8D0DE');
+}
+const getCSS = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+/* ===================== Interruptores / bombillo ===================== */
+let inA=0, inB=0;
+const currentInput = ()=>[inA,inB];
+const swA=document.getElementById('swA'), swB=document.getElementById('swB');
+function bindSwitch(btn, get, set){
+  btn.addEventListener('click', ()=>{
+    if(training) return;                 // no interferir si está corriendo solo
+    set(get()?0:1); paintSwitch(btn,get());
+    lastLoss = trainStep();              // probar la red = una vuelta de práctica completa
+    epoch++;
+    pulseEpoch();
+    renderAll(lastLoss);
+  });
+}
+function paintSwitch(btn,on){
+  btn.classList.toggle('on',!!on); btn.setAttribute('aria-pressed',!!on);
+  btn.querySelector('.state').textContent = on?'encendido':'apagado';
+}
+bindSwitch(swA, ()=>inA, v=>inA=v);
+bindSwitch(swB, ()=>inB, v=>inB=v);
+
+const bulb=document.getElementById('bulb');
+function refreshLive(){
+  const {a2}=forward(currentInput());
+  const on = a2>0.5;
+  bulb.classList.toggle('on',on);
+  document.getElementById('bulbState').textContent = 'Bombillo: '+(on?'encendido':'apagado');
+  document.getElementById('bulbConf').textContent  = 'confianza de la red: '+Math.round((on?a2:1-a2)*100)+'%';
+  drawActivations();
+}
+
+/* ===================== Casos ===================== */
+const casesWrap=document.getElementById('cases');
+const caseEls = X.map((x,s)=>{
+  const d=document.createElement('div'); d.className='case';
+  d.innerHTML=`<span class="sw"><i class="mini ${x[0]?'on':''}"></i><i class="mini ${x[1]?'on':''}"></i></span>
+               <span class="res"><span class="pred">—</span><span class="tick"></span></span>`;
+  casesWrap.appendChild(d); return d;
+});
+function drawCases(){
+  X.forEach((x,s)=>{
+    const {a2}=forward(x); const on=a2>0.5; const ok=(on?1:0)===Y[s];
+    const el=caseEls[s];
+    el.classList.toggle('right',ok);
+    el.querySelector('.pred').textContent = on?'enciende':'apaga';
+    const t=el.querySelector('.tick'); t.textContent=ok?'✓':'✗';
+    t.className='tick '+(ok?'y':'n');
+  });
+}
+
+/* ===================== Medidor ===================== */
+function pulseEpoch(){
+  const et=document.getElementById('epochTxt');
+  et.classList.add('pulse'); setTimeout(()=>et.classList.remove('pulse'),220);
+}
+function drawMeter(loss){
+  document.getElementById('epochTxt').textContent='vueltas de práctica: '+epoch;
+  if(loss==null){
+    document.getElementById('lossTxt').textContent='error: —';
+    document.getElementById('lossBar').style.width='100%';
+    return;
+  }
+  const g=globalLoss();   // siempre el error de los 4 casos, no el del último
+  document.getElementById('lossTxt').textContent='error: '+g.toFixed(3);
+  document.getElementById('lossBar').style.width=Math.min(g/0.26*100,100)+'%';
+}
+
+/* ===================== Bucle de entrenamiento ===================== */
+let epoch=0, training=false, lastLoss=null;
+const trainBtn=document.getElementById('trainBtn');
+const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function loop(){
+  if(!training) return;
+  for(let k=0;k<6;k++){ lastLoss=trainStep(); epoch++; }   // pocas por frame = se ve subir el contador
+  renderAll(lastLoss);
+  if(epoch>=4000 || lastLoss<0.002){ stop('¡Aprendió! Entrenar otra vez'); return; }
+  requestAnimationFrame(loop);
+}
+function start(){
+  training=true; trainBtn.textContent='Aprendiendo…'; trainBtn.disabled=true;
+  if(reduced){ // sin animación: entrena de golpe
+    while(epoch<4000 && (lastLoss==null||lastLoss>=0.002)){ lastLoss=trainStep(); epoch++; }
+    renderAll(lastLoss); stop('¡Aprendió! Entrenar otra vez');
+  } else { requestAnimationFrame(loop); }
+}
+function stop(label){ training=false; trainBtn.disabled=false; trainBtn.textContent=label||'Entrenar'; }
+
+trainBtn.addEventListener('click', ()=>{ if(!training) start(); });
+document.getElementById('stepBtn').addEventListener('click', ()=>{
+  if(training) return;
+  lastLoss = trainStep(); epoch++;     // una sola vuelta, se acumula
+  renderAll(lastLoss);
+  pulseEpoch();
+});
+document.getElementById('resetBtn').addEventListener('click', ()=>{
+  training=false; init(); trainBtn.textContent='Entrenar'; trainBtn.disabled=false; renderAll(null);
+});
+
+/* ===================== Selector de regla ===================== */
+const ruleDiff=document.getElementById('ruleDiff'), ruleSame=document.getElementById('ruleSame');
+function setRule(r){
+  rule=r; Y=computeY();
+  ruleDiff.classList.toggle('on', r==='diff'); ruleDiff.setAttribute('aria-pressed', r==='diff');
+  ruleSame.classList.toggle('on', r==='same'); ruleSame.setAttribute('aria-pressed', r==='same');
+  training=false; init(); trainBtn.textContent='Entrenar'; trainBtn.disabled=false;
+  updateRuleCopy(); renderAll(null);
+}
+function updateRuleCopy(){
+  document.getElementById('ruleNote').textContent =
+    'Tabla de respuestas:  interruptores iguales → ' + (Y[0] ? 'PRENDE' : 'apaga') +
+    '   ·   distintos → ' + (Y[1] ? 'PRENDE' : 'apaga');
+}
+ruleDiff.addEventListener('click', ()=>setRule('diff'));
+ruleSame.addEventListener('click', ()=>setRule('same'));
+
+/* ===================== Matriz de importancias ===================== */
+let prevMtx = null;
+const mtxEl = document.getElementById('mtx');
+function drawMatrix(){
+  const cols = ['', 'Neur. 1','Neur. 2','Neur. 3','Neur. 4'];
+  const rows = [
+    {lab:'Interruptor A', vals:W1[0]},
+    {lab:'Interruptor B', vals:W1[1]},
+    {lab:'→ Bombillo',    vals:W2},
+  ];
+  let html='';
+  cols.forEach((c,i)=> html += `<div class="mcell ${i===0?'mrowlab':'mhead'}">${c}</div>`);
+  rows.forEach((r,ri)=>{
+    html += `<div class="mcell mrowlab">${r.lab}</div>`;
+    r.vals.forEach((w,ci)=>{
+      const prev = prevMtx ? prevMtx[ri][ci] : null;
+      const d = prev==null ? 0 : (w-prev);
+      const arrow = Math.abs(d)<1e-4 ? '' : (d>0 ? '▲' : '▼');
+      const acls  = d>0 ? 'up' : 'dn';
+      const moved = prevMtx && Math.abs(d)>1e-4 ? ' pop' : '';
+      const a  = Math.min(0.12+Math.abs(w)*0.16, 0.6);
+      const bg = w>=0 ? `rgba(239,125,58,${a})` : `rgba(58,160,201,${a})`;
+      html += `<div class="mcell num${moved}" style="background:${bg}">${w.toFixed(2)}<span class="d ${acls}">${arrow}</span></div>`;
+    });
+  });
+  mtxEl.innerHTML = html;
+  prevMtx = [ [...W1[0]], [...W1[1]], [...W2] ];
+}
+
+/* ===================== Qué hace cada neurona ===================== */
+const ROLE_LABELS={
+  '0000':'casi con nada (la red no la aprovecha)',
+  '0001':'solo cuando AMBOS están prendidos (tipo Y)',
+  '0010':'solo cuando A está prendido y B apagado',
+  '0011':'cuando A está prendido (ignora a B)',
+  '0100':'solo cuando B está prendido y A apagado',
+  '0101':'cuando B está prendido (ignora a A)',
+  '0110':'cuando los interruptores están DISTINTOS',
+  '0111':'cuando al menos uno está prendido (tipo O)',
+  '1000':'solo cuando ambos están apagados',
+  '1001':'cuando los interruptores están IGUALES',
+  '1010':'cuando B está apagado (ignora a A)',
+  '1011':'casi siempre, salvo cuando solo B está prendido',
+  '1100':'cuando A está apagado (ignora a B)',
+  '1101':'casi siempre, salvo cuando solo A está prendido',
+  '1110':'casi siempre, salvo cuando ambos están prendidos (tipo NO-Y)',
+  '1111':'siempre (aporta un valor de base)'
+};
+const rolesEl=document.getElementById('roles');
+function drawRoles(){
+  let html='';
+  for(let j=0;j<4;j++){
+    const acts=X.map(x=>forward(x).a1[j]);
+    const key=acts.map(a=>a>0.5?1:0).join('');
+    const when=ROLE_LABELS[key]||'con un patrón mixto';
+    const w=W2[j], aw=Math.abs(w);
+    let cls='none', push='El bombillo casi no la toma en cuenta';
+    if(aw>=0.5){
+      cls = w>0 ? 'on' : 'off';
+      push = 'El bombillo la usa para '+(w>0?'PRENDER':'APAGAR')+(aw>1.5?' (fuerte)':' (suave)');
+    }
+    html += `<div class="role"><span class="badge">N${j+1}</span>`
+          + `<div class="txt"><span class="when">Se enciende ${when}.</span>`
+          + `<div class="push ${cls}">${push}.</div></div></div>`;
+  }
+  rolesEl.innerHTML=html;
+}
+
+/* ===================== Render maestro ===================== */
+function renderAll(loss){ drawWeights(); refreshLive(); drawCases(); drawMeter(loss); drawMatrix(); drawRoles(); }
+
+init();
+paintSwitch(swA,0); paintSwitch(swB,0);
+updateRuleCopy(); renderAll(null);
+</script>
+</body>
+</html>
